@@ -55,6 +55,17 @@
   those surfaces
   ([#3318](https://github.com/a2ui-project/a2ui/issues/3318),
   [#4331](https://github.com/a2ui-project/a2ui/pull/4331)).
+- Add `check_payload_urls(catalogs, payload, *, policy=None, on_blocked="report")`
+  in `a2ui.utils`, an optional check of a payload's URLs against a URL
+  security policy before the agent sends it. It finds URL properties from the
+  catalogs' `x-a2ui-url-context` marks, the basic catalogs' built-in list,
+  and the policy's `url_properties` map; checks literal values, absolute data
+  bindings to values the payload sets, and the basic catalogs'
+  `theme.iconUrl`; and returns a `PayloadUrlCheckResult` with the messages to
+  send and each `BlockedPayloadUrl` (with a redacted URL). With
+  `on_blocked="strip"`, the messages are copies with each blocked value
+  replaced by an empty string, which the renderer resolves to unset.
+  [#4045](https://github.com/a2ui-project/a2ui/issues/4045)
 
 ## 0.13.0 (2026-12-02)
 
