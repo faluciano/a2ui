@@ -25,10 +25,7 @@ import logging
 from typing import Any, Literal
 
 from a2ui.builder.core import ComponentBuilderNode
-from a2ui.catalog_transformers import (
-    CatalogMessageTransformer,
-    ComponentPruningTransformer,
-)
+from a2ui.catalog_transformers import CatalogMessageTransformer
 from a2ui.constants import CATALOG_COMPONENTS_KEY
 from a2ui.core import (
     A2uiCatalogError,
@@ -220,7 +217,6 @@ class MacroExpander(CatalogMessageTransformer):
         self,
         macros: Sequence[Callable[..., Any] | _MacroMetadata] | None = None,
         *,
-        passthrough_components: Sequence[str] | None = None,
         catalog_id: str | None = None,
         protocol_version: str | ProtocolVersion | None = None,
         on_error: Literal["passthrough", "raise"] = "raise",
@@ -229,11 +225,6 @@ class MacroExpander(CatalogMessageTransformer):
 
         Args:
             macros: Explicit sequence of macro functions decorated with @macro.
-            passthrough_components: Optional sequence of component names from the
-                source catalog(s) to pass through to the inference catalog(s).
-                If None (default), all source catalog components pass through.
-                Passing an empty sequence (``[]``) retains zero source catalog
-                components.
             catalog_id: Optional catalog ID for this expander's macro catalog
                 (defaults to ``"https://a2ui.org/catalogs/macros"`` via
                 ``macro_catalog_id``). When explicitly set, unannotated
@@ -312,9 +303,6 @@ class MacroExpander(CatalogMessageTransformer):
         )
         if catalog_id is not None and not catalog_id.strip():
             raise ValueError("catalog_id must be a non-empty string when provided.")
-        self.passthrough_components: set[str] | None = (
-            set(passthrough_components) if passthrough_components is not None else None
-        )
         self.catalog_id: str | None = catalog_id
 
     @property
@@ -463,10 +451,11 @@ class MacroExpander(CatalogMessageTransformer):
     ) -> list[CatalogApi]:
         """Purely transforms transport catalogs into inference catalogs.
 
-        - In v1.0, optionally prunes base catalog components via
-          ``passthrough_components`` and appends ``to_catalog()`` as a
-          dedicated sidecar catalog (raising ``A2uiCatalogError`` if a
-          transport catalog already uses ``self.macro_catalog_id``).
+        - In v1.0, appends ``to_catalog()`` as a dedicated sidecar catalog
+          (raising ``A2uiCatalogError`` if an input catalog already uses
+          ``self.macro_catalog_id``). To prune or hide base catalogs, place
+          ``ComponentPruningTransformer`` and/or ``FunctionPruningTransformer``
+          before this expander in ``A2uiRequestProcessor(transformers=...)``.
         - In v0.9, augments the sole catalog in place via
           ``transform_to_inference_catalog``.
         """
@@ -487,14 +476,7 @@ class MacroExpander(CatalogMessageTransformer):
                     " macros live in their own sidecar catalog; choose a"
                     " distinct catalog_id."
                 )
-            out: list[CatalogApi] = []
-            pruner = (
-                ComponentPruningTransformer(sorted(self.passthrough_components))
-                if self.passthrough_components is not None
-                else None
-            )
-            for c in catalogs:
-                out.append(pruner.transform(c) if pruner is not None else c)
+            out: list[CatalogApi] = list(catalogs)
             if self.macros:
                 out.append(
                     self._build_standalone_catalog(
@@ -566,20 +548,6 @@ class MacroExpander(CatalogMessageTransformer):
             any_comp_refs = list(any_comp["oneOf"])
         elif was_empty_not and self.macros and isinstance(defs_map, dict):
             any_comp_refs = []
-
-        if self.passthrough_components is not None:
-            pruned_base_names = set(comps_map.keys()) - self.passthrough_components
-            for name in pruned_base_names:
-                del comps_map[name]
-            if any_comp_refs is not None:
-                any_comp_refs[:] = [
-                    ref
-                    for ref in any_comp_refs
-                    if not any(
-                        ref.get("$ref", "").endswith(f"/{name}")
-                        for name in pruned_base_names
-                    )
-                ]
 
         macro_components = {
             m.name: m.to_json_schema(

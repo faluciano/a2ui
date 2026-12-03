@@ -1001,10 +1001,10 @@ tests:
       id: "card_1"
       child: "child_1"
 
-  - id: "17_passthrough_components_selective"
-    description: "passthrough_components filters base catalog to only allowed primitives while retaining all macros"
+  - id: "17_prune_components_selective"
+    description: "Composing ComponentPruningTransformer before MacroExpander keeps only allowed base primitives while retaining all macros"
     action: "transform_to_inference_catalog"
-    passthrough_components: ["Text"]
+    prune_components: ["Text"]
     expect:
       augmented_components:
         - "StatusBadge"
@@ -1030,10 +1030,10 @@ tests:
         - "Card"
         - "Button"
 
-  - id: "18_passthrough_components_only_macros"
-    description: "passthrough_components=[] prunes all base catalog primitives leaving exclusively the macros"
+  - id: "18_prune_components_only_macros"
+    description: "Composing ComponentPruningTransformer([]) before MacroExpander prunes all base catalog primitives leaving exclusively the macros"
     action: "transform_to_inference_catalog"
-    passthrough_components: []
+    prune_components: []
     expect:
       augmented_components:
         - "StatusBadge"
